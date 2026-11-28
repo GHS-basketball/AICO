@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { PALETTE, PRESET_MODELS, nextColor, providerLabel } from "@/lib/catalog";
+import { LOCAL_PROVIDERS, PALETTE, PRESET_MODELS, nextColor, providerLabel } from "@/lib/catalog";
 import { uid } from "@/lib/id";
-import { isConfigured } from "@/lib/ready";
+import { participantBadge } from "@/lib/ready";
 import type { Participant, ProviderId, SettingsResponse } from "@/lib/types";
 
 type Draft = {
@@ -144,7 +144,7 @@ export function ParticipantsPanel(props: {
           <p className="empty-inline">还没有参与者。可以先添加演示搭档，或在下面创建一个。</p>
         ) : (
           props.participants.map((participant) => {
-            const ready = isConfigured(participant, props.settings);
+            const badge = participantBadge(participant, props.settings);
             const label = providerLabel(participant.provider, participant.customId, custom ?? []);
             return (
               <article key={participant.id} className="person">
@@ -154,7 +154,7 @@ export function ParticipantsPanel(props: {
                 <div className="person-body">
                   <div className="person-title">
                     <strong>{participant.name}</strong>
-                    <span className={ready ? "pill ok" : "pill warn"}>{ready ? "可调用" : "未配置"}</span>
+                    <span className={badge.ok ? "pill ok" : "pill warn"}>{badge.text}</span>
                   </div>
                   <p>
                     {label} · {participant.model}
@@ -260,6 +260,18 @@ export function ParticipantsPanel(props: {
                 {provider.configured ? "" : "（未配置，去密钥与接口）"}
               </option>
             ))}
+            {LOCAL_PROVIDERS.map((provider) => (
+              <option key={provider.id} value={provider.id}>
+                {provider.label}
+                {provider.id === "dsh" || provider.id === "codex"
+                  ? props.settings?.agents?.find((item) => item.id === provider.id)?.installed
+                    ? "（本机可用）"
+                    : "（未安装，仍可添加）"
+                  : props.settings?.workbuddy?.authorized
+                    ? "（已授权）"
+                    : "（需开放平台凭据）"}
+              </option>
+            ))}
             {(custom ?? []).map((endpoint) => (
               <option key={endpoint.id} value={`custom:${endpoint.id}`} disabled={!endpoint.configured}>
                 {endpoint.name}
@@ -269,6 +281,9 @@ export function ParticipantsPanel(props: {
             {!props.settings ? <option disabled>正在读取可用接口…</option> : null}
           </select>
         </label>
+        {LOCAL_PROVIDERS.some((item) => item.id === draft.provider) ? (
+          <p className="empty-inline">{LOCAL_PROVIDERS.find((item) => item.id === draft.provider)?.hint}</p>
+        ) : null}
         <label>
           模型
           <input

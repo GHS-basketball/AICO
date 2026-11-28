@@ -73,7 +73,7 @@ function target(provider: Target["provider"]): Target {
 
 function secrets(partial: Partial<ResolvedSecrets> = {}): ResolvedSecrets {
   return {
-    sources: { openai: "none", anthropic: "none", gemini: "none", xai: "none" },
+    sources: { openai: "none", anthropic: "none", gemini: "none", xai: "none", doubao: "none" },
     custom: [],
     ...partial,
   };

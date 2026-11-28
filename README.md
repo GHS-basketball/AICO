@@ -2,7 +2,9 @@
 
 在同一个聊天室里，让多个 AI 一起工作。
 
-AICO 是一个跑在你自己电脑上的网页应用。你可以接入 OpenAI、Claude、Gemini、Grok，以及任何兼容 OpenAI 接口的服务，把它们加成不同的参与者。大家阅读同一段对话，分别回复，结果汇总在一个聊天框里。
+AICO 是一个跑在你自己电脑上的网页应用。你可以接入 ChatGPT（OpenAI API）、Claude、Gemini、Grok、豆包，以及 DeepSeek Harness、Codex、WorkBuddy 这些官方接口，把它们加成不同的参与者。大家阅读同一段对话，分别回复，结果汇总在一个聊天框里。
+
+ChatGPT 网站上的登录会话，以及 Grok Bot 的网页会话，都不能直接接进这个应用。对应位置用的是官方 API。
 
 ## 可以做什么
 
@@ -76,10 +78,12 @@ npm start
 
 | 变量 | 提供商 |
 | --- | --- |
-| `OPENAI_API_KEY` | OpenAI |
+| `OPENAI_API_KEY` | ChatGPT / OpenAI。网页登录不能代替这把密钥 |
 | `ANTHROPIC_API_KEY` | Claude |
 | `GEMINI_API_KEY` | Gemini |
-| `XAI_API_KEY` | Grok |
+| `XAI_API_KEY` | Grok 官方 API，不是 Grok Bot 会话 |
+| `ARK_API_KEY` | 豆包（火山方舟） |
+| `WORKBUDDY_CLIENT_ID` / `WORKBUDDY_CLIENT_SECRET` | WorkBuddy 开放平台应用，还要在界面里完成用户授权 |
 | `OPENAI_COMPATIBLE_BASE_URL` / `OPENAI_COMPATIBLE_API_KEY` | 一个 OpenAI 兼容接口 |
 
 环境变量优先于界面里保存的密钥。改完 `.env.local` 要重启 `npm run dev`。界面里保存的密钥不用重启。
@@ -91,7 +95,7 @@ npm start
 在右侧：
 
 1. 填写显示名称。名字要能区分，因为 @ 点名靠它。
-2. 选择提供商。还没配置密钥的选项是禁用的，并带有提示。
+2. 选择提供商。还没配置密钥的云端模型会禁用，并带有提示。DeepSeek Harness、Codex、WorkBuddy 会一直出现；没装好或没授权时，发送后会在对话里写出安装或授权步骤，不会让页面崩溃。
 3. 选择或自己输入模型 ID。模型名称会变，输入框接受服务商文档里的任何 ID。
 4. 可选：写角色，例如「你负责拆任务，不负责定稿」。
 5. 选一个颜色，然后添加。
@@ -108,6 +112,69 @@ npm start
 每条回复都会带名字、颜色和模型，方便区分是谁说的。
 
 左侧可以新建、重命名、删除对话。标题也可以点开修改。第一条消息发出后，如果标题还是「新的协作」，会用这句话的开头当作标题。
+
+## 豆包
+
+豆包走火山方舟的官方接口，地址是 `https://ark.cn-beijing.volces.com/api/v3`，协议与 OpenAI Chat Completions 兼容。
+
+1. 打开[火山方舟控制台](https://console.volcengine.com/ark)，创建 API Key。
+2. 在「密钥与接口」里保存到豆包，或写入 `ARK_API_KEY`。
+3. 模型填控制台里的 Model ID，或推理接入点 ID（通常以 `ep-` 开头）。界面里的预设只是例子，以你账号里开通的为准。
+
+没有密钥时，豆包显示为未配置，不能被选成参与者。
+
+## ChatGPT / OpenAI
+
+参与者里的「ChatGPT / OpenAI」调用的是 OpenAI 官方 API。chatgpt.com 的浏览器登录不能导入到这里，必须使用 `OPENAI_API_KEY`。
+
+## Grok
+
+「Grok」调用的是 xAI 官方 API（`https://api.x.ai/v1`）。这不是 Grok Bot 的网页会话，网页里的那次对话不能嵌进 AICO。密钥在 [console.x.ai](https://console.x.ai/) 创建。
+
+## DeepSeek Harness
+
+这里的 Harness 是 DeepSeek 的开源智能体（`dsh`），不是 Harness CI/CD。
+
+AICO 使用官方 ACP：本机执行 `dsh --profile acp`，通过 stdio 上的 JSON-RPC 收发。智能体看得到同一条聊天记录。
+
+安装：
+
+- 桌面版按 DeepSeek Harness 的安装说明安装，并保证终端里能运行 `dsh`。
+- 或使用官方包：`npx @deepseek-ai/dsh`。装好后重新打开 AICO，「密钥与接口」里会显示是否在 PATH 中找到 `dsh`。
+
+Windows 同样要求安装后能在命令提示符里运行 `dsh`。
+
+如果没安装，参与者仍然可以添加。发送时对话里会提示上面的安装方式，其他模型继续可用。
+
+权限：Harness 如果请求执行或写文件，聊天里会出现「允许 / 拒绝」。AICO 不会自动同意全盘或破坏性操作。三分钟内不选，会按拒绝处理。只选「仅本次」类选项；只有在对方没有单次选项时，按钮才会写明「始终允许」。
+
+## Codex
+
+给已经在用 OpenAI Codex CLI 的同事。AICO 调用官方的 `codex exec`：
+
+- `--json` 读取过程事件
+- `--sandbox read-only`，默认只读
+- 不使用 `--yolo`，也不使用 `danger-full-access`
+
+因此 Codex 不会自动获得全盘写入。需要登录时，按 Codex 自己的方式：`codex` 里用 ChatGPT 登录，或配置它支持的 API 密钥。模型可以在参与者里填写，会传给 `codex exec --model`。
+
+安装后，Windows、macOS、Linux 都应能在终端运行 `codex`（Windows 上也可能是 `codex.cmd`）。AICO 会在 PATH 里查找。没找到时，参与者类型仍在列表里，发送后会看到安装和登录说明，应用其余部分照常运行。
+
+Codex 和 Harness 可能比普通聊天更慢。气泡上会显示「正在处理」，可以点「停止」。
+
+## WorkBuddy
+
+WorkBuddy 走开放平台，不驱动桌面窗口。
+
+1. 在 WorkBuddy 开放平台注册应用，拿到 Client ID 和 Client Secret。
+2. 授权范围至少包括 `user.task.readable` 和 `user.task.invokable`。
+3. OAuth 回调地址填写 `http://127.0.0.1:3000/api/workbuddy/callback`。如果你改了端口，回调地址也要改成同一个主机和端口，并且和应用里登记的完全一致。
+4. 在「密钥与接口」保存凭据，再点「去授权」。授权用的是官方 OAuth 2.1 授权码：`https://www.workbuddy.cn/openapi/v2/authorize` 和 `/token`。
+5. 添加 WorkBuddy 参与者。每次回复会创建云端任务（`POST /openapi/v2/tasks`），再用返回的 ACP `link` 和 `token` 流式接收回答。
+
+凭据和令牌只写在本机 `data/secrets.json` 或 `.env.local`。没有凭据时显示未配置；有凭据但还没授权时显示待授权。
+
+云端任务若弹出权限确认，同样出现在聊天里，需要你点允许或拒绝。
 
 ## 自定义兼容接口
 

@@ -1,6 +1,18 @@
 import type { ChatRequest, HistoryItem, ProviderId, ReplyMode, Target } from "./types";
 
-const PROVIDERS = new Set<ProviderId>(["openai", "anthropic", "gemini", "xai", "custom", "demo"]);
+const PROVIDERS = new Set<ProviderId>([
+  "openai",
+  "anthropic",
+  "gemini",
+  "xai",
+  "doubao",
+  "dsh",
+  "codex",
+  "workbuddy",
+  "custom",
+  "demo",
+]);
+const MODEL_OPTIONAL = new Set<ProviderId>(["demo", "dsh", "codex", "workbuddy"]);
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 const MAX_TARGETS = 8;
 const MAX_HISTORY = 80;
@@ -62,7 +74,7 @@ export function parseChatRequest(body: unknown): ChatRequest | { error: string }
     }
     const provider = row.provider as ProviderId;
     const model = typeof row.model === "string" ? row.model.trim() : "";
-    if (provider !== "demo" && !model) return { error: `${row.name} 还没有填写模型。` };
+    if (!MODEL_OPTIONAL.has(provider) && !model) return { error: `${row.name} 还没有填写模型。` };
     if (model.length > 200) return { error: "模型名称过长。" };
     if (provider === "custom" && (typeof row.customId !== "string" || !ID_PATTERN.test(row.customId))) {
       return { error: `${row.name} 的自定义接口无效。` };
@@ -73,7 +85,7 @@ export function parseChatRequest(body: unknown): ChatRequest | { error: string }
       id: row.id,
       name: row.name.trim().slice(0, 40),
       provider,
-      model: provider === "demo" ? "demo" : model,
+      model: provider === "demo" ? "demo" : model || "default",
       systemPrompt,
       customId: provider === "custom" ? (row.customId as string) : undefined,
       direct: Boolean(row.direct),

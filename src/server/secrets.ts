@@ -7,11 +7,21 @@ import type {
   CustomEndpointSecret,
   ResolvedSecrets,
   SettingsResponse,
+  WorkbuddyPublic,
 } from "../lib/types";
+
+type StoredWorkbuddy = {
+  clientId?: string;
+  clientSecret?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  expiresAt?: number;
+};
 
 type SecretsFile = {
   keys: Partial<Record<BuiltinProviderId, string>>;
   custom: CustomEndpointSecret[];
+  workbuddy?: StoredWorkbuddy;
 };
 
 const EMPTY: SecretsFile = { keys: {}, custom: [] };
@@ -36,6 +46,7 @@ async function readFileSecrets(): Promise<SecretsFile> {
     return {
       keys: parsed.keys && typeof parsed.keys === "object" ? parsed.keys : {},
       custom: Array.isArray(parsed.custom) ? parsed.custom : [],
+      workbuddy: parsed.workbuddy && typeof parsed.workbuddy === "object" ? parsed.workbuddy : undefined,
     };
   } catch {
     return { keys: {}, custom: [] };
@@ -68,6 +79,7 @@ export async function resolveSecrets(): Promise<ResolvedSecrets> {
     anthropic: nonempty(process.env.ANTHROPIC_API_KEY),
     gemini: nonempty(process.env.GEMINI_API_KEY) || nonempty(process.env.GOOGLE_API_KEY),
     xai: nonempty(process.env.XAI_API_KEY),
+    doubao: nonempty(process.env.ARK_API_KEY) || nonempty(process.env.DOUBAO_API_KEY),
   };
 
   for (const provider of BUILTIN_PROVIDERS) {
@@ -102,6 +114,19 @@ export async function resolveSecrets(): Promise<ResolvedSecrets> {
     resolved.custom.push({ ...item, source: "file" });
   }
 
+  const clientId = nonempty(process.env.WORKBUDDY_CLIENT_ID) || nonempty(file.workbuddy?.clientId);
+  const clientSecret = nonempty(process.env.WORKBUDDY_CLIENT_SECRET) || nonempty(file.workbuddy?.clientSecret);
+  if (clientId && clientSecret) {
+    resolved.workbuddy = {
+      clientId,
+      clientSecret,
+      accessToken: nonempty(file.workbuddy?.accessToken),
+      refreshToken: nonempty(file.workbuddy?.refreshToken),
+      expiresAt: file.workbuddy?.expiresAt,
+      source: nonempty(process.env.WORKBUDDY_CLIENT_ID) && nonempty(process.env.WORKBUDDY_CLIENT_SECRET) ? "env" : "file",
+    };
+  }
+
   return resolved;
 }
 
@@ -131,10 +156,30 @@ export function toPublicSettings(resolved: ResolvedSecrets): SettingsResponse {
   };
 }
 
+export function workbuddyPublic(resolved: ResolvedSecrets): WorkbuddyPublic {
+  const workbuddy = resolved.workbuddy;
+  return {
+    hasClient: Boolean(workbuddy?.clientId && workbuddy.clientSecret),
+    authorized: Boolean(workbuddy?.accessToken || workbuddy?.refreshToken),
+    clientId: workbuddy?.clientId || "",
+    maskedSecret: workbuddy?.clientSecret ? maskSecret(workbuddy.clientSecret) : null,
+    source: workbuddy?.source || "none",
+    redirectUriHint: "http://127.0.0.1:3000/api/workbuddy/callback",
+  };
+}
+
 export function secretValues(resolved: ResolvedSecrets): string[] {
-  return [resolved.openai, resolved.anthropic, resolved.gemini, resolved.xai, ...resolved.custom.map((item) => item.apiKey)].filter(
-    (item): item is string => Boolean(item),
-  );
+  return [
+    resolved.openai,
+    resolved.anthropic,
+    resolved.gemini,
+    resolved.xai,
+    resolved.doubao,
+    resolved.workbuddy?.clientSecret,
+    resolved.workbuddy?.accessToken,
+    resolved.workbuddy?.refreshToken,
+    ...resolved.custom.map((item) => item.apiKey),
+  ].filter((item): item is string => Boolean(item));
 }
 
 export async function updateSecrets(mutate: (current: SecretsFile) => SecretsFile | Promise<SecretsFile>): Promise<void> {
@@ -142,6 +187,7 @@ export async function updateSecrets(mutate: (current: SecretsFile) => SecretsFil
   const next = await mutate({
     keys: { ...current.keys },
     custom: current.custom.map((item) => ({ ...item })),
+    workbuddy: current.workbuddy ? { ...current.workbuddy } : undefined,
   });
   await writeFileSecrets(next ?? EMPTY);
 }

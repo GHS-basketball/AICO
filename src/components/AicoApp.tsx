@@ -85,6 +85,17 @@ export function AicoApp() {
           window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== id)), 4200);
         }
       }
+      const flag = new URLSearchParams(window.location.search).get("workbuddy");
+      if (flag && !cancelled) {
+        const text = flag === "ok" ? "WorkBuddy 已授权。" : "WorkBuddy 授权没有完成。请核对回调地址和凭据。";
+        const id = uid();
+        setToasts((current) => [...current.slice(-3), { id, text }]);
+        window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== id)), 4200);
+        const params = new URLSearchParams(window.location.search);
+        params.delete("workbuddy");
+        const query = params.toString();
+        window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+      }
     })();
     return () => {
       cancelled = true;
@@ -286,13 +297,35 @@ export function AicoApp() {
 
   function handleEvent(conversationId: string, event: ChatEvent) {
     if (event.type === "delta") queueDelta(conversationId, event.messageId, event.text);
+    if (event.type === "status") {
+      patchMessage(conversationId, event.messageId, (message) => ({ ...message, activity: event.text }));
+    }
+    if (event.type === "permission") {
+      patchMessage(conversationId, event.messageId, (message) => ({
+        ...message,
+        activity: "等待你确认权限",
+        permission: {
+          requestId: event.requestId,
+          title: event.title,
+          detail: event.detail,
+          allowLabel: event.allowLabel,
+          denyLabel: event.denyLabel,
+        },
+      }));
+    }
     if (event.type === "error") {
       flushPending();
       patchMessage(conversationId, event.messageId, (message) => ({ ...message, status: "error", error: event.error }));
     }
     if (event.type === "done") {
       flushPending();
-      patchMessage(conversationId, event.messageId, (message) => ({ ...message, status: "done", error: undefined }));
+      patchMessage(conversationId, event.messageId, (message) => ({
+        ...message,
+        status: "done",
+        error: undefined,
+        activity: undefined,
+        permission: undefined,
+      }));
     }
   }
 
@@ -449,6 +482,28 @@ export function AicoApp() {
         onRename={(title) => updateConversation(active.id, (conversation) => ({ ...conversation, title, updatedAt: Date.now() }))}
         onSend={send}
         onRetry={retry}
+        onPermission={(requestId, decision) => {
+          void fetch("/api/chat/permission", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ requestId, decision }),
+          }).then((response) => {
+            if (!response.ok) pushToast("这个确认已经失效。");
+            setState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    conversations: prev.conversations.map((conversation) => ({
+                      ...conversation,
+                      messages: conversation.messages.map((message) =>
+                        message.permission?.requestId === requestId ? { ...message, permission: undefined, activity: undefined } : message,
+                      ),
+                    })),
+                  }
+                : prev,
+            );
+          });
+        }}
         onStop={() => {
           stoppedRef.current = true;
           runRef.current?.controller.abort();
@@ -510,6 +565,9 @@ function toHistory(messages: ChatMessage[]): HistoryItem[] {
 function missingKeyText(participant: Participant): string {
   if (participant.provider === "custom") {
     return `「${participant.name}」的自定义接口还没有密钥。打开「密钥与接口」添加后再试。`;
+  }
+  if (participant.provider === "workbuddy") {
+    return `「${participant.name}」还没有 WorkBuddy 应用凭据。请在开放平台注册应用，再到「密钥与接口」填写 Client ID 并授权。`;
   }
   const label = PROVIDER_LABEL[participant.provider as ProviderId] || "这个提供商";
   return `「${participant.name}」的 ${label} 还没有配置密钥。打开左下角「密钥与接口」即可添加。`;

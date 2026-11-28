@@ -1,5 +1,6 @@
 import { errorMessage, redactSecrets } from "../lib/errors";
 import type { ChatEvent, ChatRequest, HistoryItem, ResolvedSecrets } from "../lib/types";
+import { askPermission } from "./permissions";
 import { secretValues } from "./secrets";
 import { streamModel } from "./providers";
 
@@ -27,6 +28,16 @@ export async function runChat(options: {
           accumulated += text;
           options.emit({ type: "delta", messageId: target.messageId, text });
         },
+        onStatus: (text) => options.emit({ type: "status", messageId: target.messageId, text }),
+        onPermission: (request) =>
+          askPermission({
+            messageId: target.messageId,
+            title: request.title,
+            detail: request.detail,
+            options: request.options,
+            emit: options.emit,
+            signal: options.signal,
+          }),
       });
       if (!accumulated.trim()) {
         const note = "（模型返回了空内容）";

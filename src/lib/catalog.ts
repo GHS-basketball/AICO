@@ -19,8 +19,8 @@ export const BUILTIN_PROVIDERS: Array<{
 }> = [
   {
     id: "openai",
-    label: "OpenAI",
-    hint: "用于 GPT 等模型。密钥在 platform.openai.com 创建。",
+    label: "ChatGPT / OpenAI",
+    hint: "ChatGPT 网页登录不能接进这个应用。这里使用 OpenAI 官方 API，密钥在 platform.openai.com 创建。",
     env: "OPENAI_API_KEY",
   },
   {
@@ -38,8 +38,36 @@ export const BUILTIN_PROVIDERS: Array<{
   {
     id: "xai",
     label: "Grok",
-    hint: "用于 xAI Grok。密钥在 console.x.ai 创建。",
+    hint: "这是 xAI 官方 Grok API，不是 Grok Bot 的网页会话。密钥在 console.x.ai 创建。",
     env: "XAI_API_KEY",
+  },
+  {
+    id: "doubao",
+    label: "豆包",
+    hint: "火山方舟 Ark 的官方接口。在控制台创建 API Key，模型填 Model ID 或推理接入点 ID。",
+    env: "ARK_API_KEY",
+  },
+];
+
+export const LOCAL_PROVIDERS: Array<{
+  id: "dsh" | "codex" | "workbuddy";
+  label: string;
+  hint: string;
+}> = [
+  {
+    id: "dsh",
+    label: "DeepSeek Harness",
+    hint: "通过本机的 dsh --profile acp 接入。未安装时仍可添加，发送时会提示安装方法。",
+  },
+  {
+    id: "codex",
+    label: "Codex",
+    hint: "通过本机的 Codex CLI（codex exec）接入。默认只读沙箱，不会自动放开全盘权限。",
+  },
+  {
+    id: "workbuddy",
+    label: "WorkBuddy",
+    hint: "通过 WorkBuddy 开放平台的 OAuth 和云端任务 ACP 接入，不操控桌面窗口。",
   },
 ];
 
@@ -48,17 +76,28 @@ export const PRESET_MODELS: Record<Exclude<ProviderId, "custom">, string[]> = {
   anthropic: ["claude-sonnet-4-5", "claude-opus-4-1", "claude-haiku-4-5"],
   gemini: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash"],
   xai: ["grok-4", "grok-3", "grok-3-mini"],
+  doubao: ["doubao-seed-2-0-pro", "doubao-seed-2-1-pro-260915"],
+  dsh: ["deepseek-v4-pro", "deepseek-v4-flash"],
+  codex: ["default"],
+  workbuddy: ["default"],
   demo: ["demo"],
 };
 
 export const PROVIDER_LABEL: Record<ProviderId, string> = {
-  openai: "OpenAI",
+  openai: "ChatGPT / OpenAI",
   anthropic: "Claude",
   gemini: "Gemini",
   xai: "Grok",
+  doubao: "豆包",
+  dsh: "DeepSeek Harness",
+  codex: "Codex",
+  workbuddy: "WorkBuddy",
   custom: "自定义",
   demo: "演示",
 };
+
+export const ARK_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3";
+export const WORKBUDDY_API = "https://www.workbuddy.cn/openapi/v2";
 
 export const SAMPLE_PROMPT =
   "我们要做一份周末活动方案，预算 300 元，适合两个人。请一起分工：一位给出结构，一位专门挑问题和风险。";

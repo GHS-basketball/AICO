@@ -20,6 +20,7 @@ export function ChatPane(props: {
   onRename: (title: string) => void;
   onSend: (text: string, targetIds: string[], direct: boolean) => void;
   onRetry: (messageId: string) => void;
+  onPermission: (requestId: string, decision: "allow" | "deny") => void;
   onStop: () => void;
   onOpenSidebar: () => void;
   onOpenPeople: () => void;
@@ -226,6 +227,21 @@ export function ChatPane(props: {
                       </p>
                     ) : message.content ? (
                       <MarkdownView text={message.content} />
+                    ) : null}
+                    {message.activity ? <p className="activity">{message.activity}</p> : null}
+                    {message.permission ? (
+                      <div className="permission">
+                        <strong>{message.permission.title}</strong>
+                        <p>{message.permission.detail}</p>
+                        <div className="form-actions">
+                          <button type="button" className="btn" onClick={() => props.onPermission(message.permission!.requestId, "allow")}>
+                            {message.permission.allowLabel}
+                          </button>
+                          <button type="button" className="btn ghost" onClick={() => props.onPermission(message.permission!.requestId, "deny")}>
+                            {message.permission.denyLabel}
+                          </button>
+                        </div>
+                      </div>
                     ) : null}
                     {message.error ? <p className="msg-error">{message.error}</p> : null}
                   </div>

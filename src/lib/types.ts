@@ -1,4 +1,14 @@
-export type ProviderId = "openai" | "anthropic" | "gemini" | "xai" | "custom" | "demo";
+export type ProviderId =
+  | "openai"
+  | "anthropic"
+  | "gemini"
+  | "xai"
+  | "doubao"
+  | "dsh"
+  | "codex"
+  | "workbuddy"
+  | "custom"
+  | "demo";
 
 export type ReplyMode = "parallel" | "serial";
 
@@ -29,6 +39,15 @@ export type ChatMessage = {
   addressedNames?: string[];
   status?: "streaming" | "done" | "error";
   error?: string;
+  /** 本地智能体正在做什么，例如连接或等待授权。 */
+  activity?: string;
+  permission?: {
+    requestId: string;
+    title: string;
+    detail: string;
+    allowLabel: string;
+    denyLabel: string;
+  };
 };
 
 export type Conversation = {
@@ -81,11 +100,21 @@ export type ChatRequest = {
 export type ChatEvent =
   | { type: "start"; messageId: string }
   | { type: "delta"; messageId: string; text: string }
+  | { type: "status"; messageId: string; text: string }
+  | {
+      type: "permission";
+      messageId: string;
+      requestId: string;
+      title: string;
+      detail: string;
+      allowLabel: string;
+      denyLabel: string;
+    }
   | { type: "done"; messageId: string }
   | { type: "error"; messageId: string; error: string }
   | { type: "end" };
 
-export type BuiltinProviderId = "openai" | "anthropic" | "gemini" | "xai";
+export type BuiltinProviderId = "openai" | "anthropic" | "gemini" | "xai" | "doubao";
 
 export type ProviderStatus = {
   id: BuiltinProviderId;
@@ -107,9 +136,28 @@ export type CustomEndpointPublic = {
   source: "env" | "file";
 };
 
+export type AgentInstallStatus = {
+  id: "dsh" | "codex";
+  label: string;
+  installed: boolean;
+  command: string | null;
+  hint: string;
+};
+
+export type WorkbuddyPublic = {
+  hasClient: boolean;
+  authorized: boolean;
+  clientId: string;
+  maskedSecret: string | null;
+  source: "env" | "file" | "none";
+  redirectUriHint: string;
+};
+
 export type SettingsResponse = {
   providers: ProviderStatus[];
   custom: CustomEndpointPublic[];
+  agents?: AgentInstallStatus[];
+  workbuddy?: WorkbuddyPublic;
 };
 
 export type CustomEndpointSecret = {
@@ -120,11 +168,22 @@ export type CustomEndpointSecret = {
   defaultModel: string;
 };
 
+export type WorkbuddySecrets = {
+  clientId: string;
+  clientSecret: string;
+  accessToken?: string;
+  refreshToken?: string;
+  expiresAt?: number;
+  source: "env" | "file";
+};
+
 export type ResolvedSecrets = {
   openai?: string;
   anthropic?: string;
   gemini?: string;
   xai?: string;
+  doubao?: string;
   sources: Record<BuiltinProviderId, "env" | "file" | "none">;
   custom: Array<CustomEndpointSecret & { source: "env" | "file" }>;
+  workbuddy?: WorkbuddySecrets;
 };

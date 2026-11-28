@@ -1,8 +1,15 @@
+import { renderSharedPrompt } from "../lib/agent-prompt";
+import { ARK_BASE_URL } from "../lib/catalog";
 import { craftDemoReply } from "../lib/demo";
 import { errorMessage, friendlyProviderError, ProviderError } from "../lib/errors";
 import { buildModelInput } from "../lib/transcript";
 import type { HistoryItem, ResolvedSecrets, RosterEntry, Target } from "../lib/types";
 import { joinChatCompletions, joinModels } from "../lib/urls";
+import { runAcpTurn, spawnStdio } from "./acp";
+import { runCodexExec } from "./codex";
+import { findExecutable } from "./local-bin";
+import { askPermission } from "./permissions";
+import { runWorkbuddyTurn } from "./workbuddy";
 
 type FetchImpl = typeof fetch;
 
@@ -15,6 +22,8 @@ export async function streamModel(options: {
   secrets: ResolvedSecrets;
   signal: AbortSignal;
   onDelta: (text: string) => void;
+  onStatus?: (text: string) => void;
+  onPermission?: (input: { title: string; detail: string; options: { optionId: string; kind?: string; name?: string }[] }) => Promise<"allow" | "deny">;
   fetchImpl?: FetchImpl;
 }): Promise<void> {
   const { system, messages } = buildModelInput({
@@ -23,7 +32,14 @@ export async function streamModel(options: {
     history: options.history,
   });
   const fetchImpl = options.fetchImpl ?? fetch;
-  const signal = AbortSignal.any([options.signal, timeoutSignal(TIMEOUT_MS)]);
+  const slow = options.target.provider === "dsh" || options.target.provider === "codex" || options.target.provider === "workbuddy";
+  const signal = AbortSignal.any([options.signal, timeoutSignal(slow ? 10 * 60 * 1000 : TIMEOUT_MS)]);
+  const onStatus = options.onStatus ?? (() => undefined);
+  const onPermission =
+    options.onPermission ??
+    (async () => {
+      return "deny" as const;
+    });
 
   switch (options.target.provider) {
     case "demo": {
@@ -60,6 +76,55 @@ export async function streamModel(options: {
         providerName: "Grok",
         signal,
         onDelta: options.onDelta,
+        fetchImpl,
+      });
+      return;
+    case "doubao":
+      await streamOpenAICompatible({
+        url: joinChatCompletions(ARK_BASE_URL),
+        apiKey: requiredKey(options.secrets.doubao, "豆包"),
+        model: options.target.model,
+        system,
+        messages,
+        providerName: "豆包",
+        signal,
+        onDelta: options.onDelta,
+        fetchImpl,
+      });
+      return;
+    case "dsh":
+      await runHarness({
+        target: options.target,
+        system,
+        messages,
+        signal,
+        onDelta: options.onDelta,
+        onStatus,
+        onPermission,
+      });
+      return;
+    case "codex":
+      await runCodex({
+        target: options.target,
+        system,
+        messages,
+        signal,
+        onDelta: options.onDelta,
+        onStatus,
+      });
+      return;
+    case "workbuddy":
+      if (!options.secrets.workbuddy) {
+        throw new ProviderError("还没有配置 WorkBuddy。请在「密钥与接口」填写开放平台的 Client ID 和 Client Secret，并完成授权。");
+      }
+      onStatus("WorkBuddy 云端任务可能需要一会儿。");
+      await runWorkbuddyTurn({
+        secrets: options.secrets.workbuddy,
+        prompt: renderSharedPrompt(system, messages),
+        signal,
+        onDelta: options.onDelta,
+        onStatus,
+        onPermission,
         fetchImpl,
       });
       return;
@@ -113,6 +178,66 @@ function requiredKey(key: string | undefined, name: string): string {
     throw new ProviderError(`还没有配置 ${name} 的 API 密钥。请打开「密钥与接口」填写，或写入 .env.local。`);
   }
   return key;
+}
+
+async function runHarness(options: {
+  target: Target;
+  system: string;
+  messages: Array<{ role: "user" | "assistant"; content: string }>;
+  signal: AbortSignal;
+  onDelta: (text: string) => void;
+  onStatus: (text: string) => void;
+  onPermission: (input: { title: string; detail: string; options: { optionId: string; kind?: string; name?: string }[] }) => Promise<"allow" | "deny">;
+}): Promise<void> {
+  const command = findExecutable(["dsh"]);
+  if (!command) {
+    throw new ProviderError(
+      "没有在 PATH 里找到 DeepSeek Harness（dsh）。可以安装桌面版，或运行 npx @deepseek-ai/dsh。装好后用官方 ACP 接入：dsh --profile acp。",
+    );
+  }
+  options.onStatus("正在连接 DeepSeek Harness…");
+  const peer = spawnStdio(command, ["--profile", "acp"], process.cwd(), options.signal);
+  void peer.closed?.catch(() => undefined);
+  try {
+    await runAcpTurn({
+      peer,
+      cwd: process.cwd(),
+      prompt: renderSharedPrompt(options.system, options.messages),
+      model: options.target.model,
+      signal: options.signal,
+      onDelta: options.onDelta,
+      onStatus: options.onStatus,
+      onPermission: options.onPermission,
+    });
+  } finally {
+    peer.close();
+  }
+}
+
+async function runCodex(options: {
+  target: Target;
+  system: string;
+  messages: Array<{ role: "user" | "assistant"; content: string }>;
+  signal: AbortSignal;
+  onDelta: (text: string) => void;
+  onStatus: (text: string) => void;
+}): Promise<void> {
+  const command = findExecutable(process.platform === "win32" ? ["codex.cmd", "codex"] : ["codex"]);
+  if (!command) {
+    throw new ProviderError(
+      "没有在 PATH 里找到 Codex CLI（codex）。请安装官方 Codex CLI，并用 ChatGPT 登录或配置 API 密钥。Windows 安装后应能在终端运行 codex。未安装时应用的其他功能不受影响。",
+    );
+  }
+  options.onStatus("正在通过 Codex 工作（只读沙箱，不会自动同意全盘访问）…");
+  await runCodexExec({
+    command,
+    model: options.target.model,
+    prompt: renderSharedPrompt(options.system, options.messages),
+    cwd: process.cwd(),
+    signal: options.signal,
+    onDelta: options.onDelta,
+    onStatus: options.onStatus,
+  });
 }
 
 export async function streamText(text: string, onDelta: (chunk: string) => void, signal: AbortSignal): Promise<void> {

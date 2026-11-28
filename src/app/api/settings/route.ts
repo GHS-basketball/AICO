@@ -4,8 +4,9 @@ import { ProviderError } from "@/lib/errors";
 import type { BuiltinProviderId, ResolvedSecrets } from "@/lib/types";
 import { assertHttpUrl } from "@/lib/urls";
 import { rejectRemote } from "@/server/http";
+import { detectAgents } from "@/server/local-bin";
 import { modelsUrlForCustom, testConnection } from "@/server/providers";
-import { resolveSecrets, toPublicSettings, updateSecrets } from "@/server/secrets";
+import { resolveSecrets, toPublicSettings, updateSecrets, workbuddyPublic } from "@/server/secrets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   const denied = rejectRemote(request);
   if (denied) return denied;
   const resolved = await resolveSecrets();
-  return NextResponse.json(toPublicSettings(resolved));
+  return NextResponse.json(publicSettings(resolved));
 }
 
 export async function POST(request: Request) {
@@ -82,6 +83,19 @@ export async function POST(request: Request) {
       return jsonSettings(await resolveSecrets(), "已删除这个接口。");
     }
 
+    if (type === "save-workbuddy") {
+      await saveWorkbuddy(body);
+      return jsonSettings(await resolveSecrets(), "WorkBuddy 应用凭据已保存在本机。接下来请点击「去授权」。");
+    }
+
+    if (type === "clear-workbuddy") {
+      await updateSecrets((current) => {
+        delete current.workbuddy;
+        return current;
+      });
+      return jsonSettings(await resolveSecrets(), "已移除本机保存的 WorkBuddy 凭据。");
+    }
+
     if (type === "test") {
       const resolved = await resolveSecrets();
       const message = await testProvider(resolved, body);
@@ -95,8 +109,34 @@ export async function POST(request: Request) {
   }
 }
 
+function publicSettings(resolved: ResolvedSecrets) {
+  return { ...toPublicSettings(resolved), agents: detectAgents(), workbuddy: workbuddyPublic(resolved) };
+}
+
 function jsonSettings(resolved: ResolvedSecrets, message: string) {
-  return NextResponse.json({ ...toPublicSettings(resolved), message });
+  return NextResponse.json({ ...publicSettings(resolved), message });
+}
+
+async function saveWorkbuddy(body: Record<string, unknown>): Promise<void> {
+  const clientId = typeof body.clientId === "string" ? body.clientId.trim() : "";
+  const typedSecret = typeof body.clientSecret === "string" ? body.clientSecret.trim() : "";
+  if (!clientId || clientId.length > 200) throw new Error("请填写 WorkBuddy Client ID。");
+  if (typedSecret && (typedSecret.length > 500 || /[\r\n]/.test(typedSecret))) throw new Error("Client Secret 格式不正确。");
+  const resolved = await resolveSecrets();
+  if (resolved.workbuddy?.source === "env") {
+    throw new Error("WorkBuddy 应用凭据来自 .env.local。请改那个文件并重启。");
+  }
+  await updateSecrets((current) => {
+    const existing = current.workbuddy?.clientSecret || "";
+    const clientSecret = typedSecret || existing;
+    if (!clientSecret) throw new Error("请填写 Client Secret。");
+    current.workbuddy = {
+      ...current.workbuddy,
+      clientId,
+      clientSecret,
+    };
+    return current;
+  });
 }
 
 function asProvider(value: unknown): BuiltinProviderId {
@@ -181,6 +221,13 @@ async function testProvider(resolved: ResolvedSecrets, body: Record<string, unkn
       providerName: "Grok",
     });
   }
+  if (provider === "doubao") {
+    return testConnection({
+      url: "https://ark.cn-beijing.volces.com/api/v3/models",
+      headers: { Authorization: `Bearer ${need(resolved.doubao, "豆包")}` },
+      providerName: "豆包",
+    });
+  }
   if (provider === "anthropic") {
     return testConnection({
       url: "https://api.anthropic.com/v1/models",
@@ -191,11 +238,14 @@ async function testProvider(resolved: ResolvedSecrets, body: Record<string, unkn
       providerName: "Claude",
     });
   }
-  return testConnection({
-    url: "https://generativelanguage.googleapis.com/v1beta/models",
-    headers: { "x-goog-api-key": need(resolved.gemini, "Gemini") },
-    providerName: "Gemini",
-  });
+  if (provider === "gemini") {
+    return testConnection({
+      url: "https://generativelanguage.googleapis.com/v1beta/models",
+      headers: { "x-goog-api-key": need(resolved.gemini, "Gemini") },
+      providerName: "Gemini",
+    });
+  }
+  throw new ProviderError("这个提供商不用密钥测试。");
 }
 
 function need(key: string | undefined, name: string): string {

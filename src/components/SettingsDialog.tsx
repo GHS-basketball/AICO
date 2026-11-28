@@ -11,6 +11,10 @@ export function SettingsDialog(props: {
 }) {
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [custom, setCustom] = useState({ id: "", name: "", baseUrl: "", apiKey: "", defaultModel: "" });
+  const [workbuddy, setWorkbuddy] = useState({
+    clientId: props.settings.workbuddy?.clientId || "",
+    clientSecret: "",
+  });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -233,6 +237,75 @@ export function SettingsDialog(props: {
               ) : null}
             </div>
           </form>
+        </section>
+        <section className="custom-block">
+          <h3>本机智能体</h3>
+          <p>DeepSeek Harness 和 Codex 不需要写进密钥文件。AICO 会在 PATH 里查找官方命令；没安装也可以添加参与者，发送时会看到安装说明。</p>
+          <div className="custom-list">
+            {(props.settings.agents ?? []).map((agent) => (
+              <article key={agent.id} className="provider-card">
+                <div className="person-title">
+                  <h3>{agent.label}</h3>
+                  <span className={agent.installed ? "pill ok" : "pill warn"}>{agent.installed ? "已安装" : "未安装"}</span>
+                </div>
+                <p>{agent.hint}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="custom-block">
+          <h3>WorkBuddy</h3>
+          <p>
+            使用官方开放平台，不操控桌面窗口。请先在 WorkBuddy 开放平台注册应用，勾选 user.task.readable 和 user.task.invokable，并把回调地址设为
+            {" "}
+            {props.settings.workbuddy?.redirectUriHint || "http://127.0.0.1:3000/api/workbuddy/callback"}
+            。授权完成后，云端任务会通过返回的 ACP 通道流式回复。
+          </p>
+          <p>
+            状态：
+            {props.settings.workbuddy?.authorized ? "已授权" : props.settings.workbuddy?.hasClient ? "已保存凭据，尚未授权" : "未配置"}
+            {props.settings.workbuddy?.maskedSecret ? ` · ${props.settings.workbuddy.maskedSecret}` : ""}
+          </p>
+          {props.settings.workbuddy?.source === "env" ? (
+            <p>应用凭据来自 .env.local。修改后请重启。</p>
+          ) : (
+            <form
+              className="person-form flat"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void post({ type: "save-workbuddy", clientId: workbuddy.clientId, clientSecret: workbuddy.clientSecret }).then((ok) => {
+                  if (ok) setWorkbuddy((current) => ({ ...current, clientSecret: "" }));
+                });
+              }}
+            >
+              <label>
+                Client ID
+                <input value={workbuddy.clientId} onChange={(event) => setWorkbuddy({ ...workbuddy, clientId: event.target.value })} />
+              </label>
+              <label>
+                Client Secret
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={props.settings.workbuddy?.hasClient ? "留空则不修改" : "粘贴 Client Secret"}
+                  value={workbuddy.clientSecret}
+                  onChange={(event) => setWorkbuddy({ ...workbuddy, clientSecret: event.target.value })}
+                />
+              </label>
+              <div className="form-actions">
+                <button className="btn" type="submit" disabled={busy}>保存凭据</button>
+                {props.settings.workbuddy?.hasClient ? (
+                  <button className="btn ghost" type="button" disabled={busy} onClick={() => void post({ type: "clear-workbuddy" })}>
+                    移除
+                  </button>
+                ) : null}
+              </div>
+            </form>
+          )}
+          {props.settings.workbuddy?.hasClient ? (
+            <a className="btn" href="/api/workbuddy/connect">去授权</a>
+          ) : null}
         </section>
       </div>
     </div>

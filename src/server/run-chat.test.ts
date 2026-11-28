@@ -98,7 +98,7 @@ function requestFor(ids: string[]): ChatRequest {
 }
 
 function blankSecrets(): ResolvedSecrets {
-  return { sources: { openai: "none", anthropic: "none", gemini: "none", xai: "none" }, custom: [] };
+  return { sources: { openai: "none", anthropic: "none", gemini: "none", xai: "none", doubao: "none" }, custom: [] };
 }
 
 function customSecrets(apiKey = "sk-custom-test"): ResolvedSecrets {
