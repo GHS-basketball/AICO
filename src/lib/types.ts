@@ -8,7 +8,8 @@ export type ProviderId =
   | "codex"
   | "workbuddy"
   | "custom"
-  | "demo";
+  | "demo"
+  | "guide";
 
 export type ReplyMode = "parallel" | "serial";
 
@@ -59,7 +60,7 @@ export type Conversation = {
 };
 
 export type AppState = {
-  version: 1;
+  version: 1 | 2;
   participants: Participant[];
   conversations: Conversation[];
   activeId: string;

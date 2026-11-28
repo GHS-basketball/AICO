@@ -38,8 +38,8 @@ export function ParticipantsPanel(props: {
   }, [custom, draft.customId, draft.provider]);
 
   function updateProvider(provider: ProviderId) {
-    if (provider === "demo") {
-      setDraft((current) => ({ ...current, provider, model: "demo", customId: "" }));
+    if (provider === "demo" || provider === "guide") {
+      setDraft((current) => ({ ...current, provider, model: provider, customId: "" }));
       return;
     }
     if (provider === "custom") {
@@ -85,7 +85,7 @@ export function ParticipantsPanel(props: {
       name,
       color: draft.color,
       provider: draft.provider,
-      model: draft.provider === "demo" ? "demo" : draft.model.trim(),
+      model: draft.provider === "demo" || draft.provider === "guide" ? draft.provider : draft.model.trim(),
       systemPrompt: draft.systemPrompt.trim(),
       customId: draft.provider === "custom" ? draft.customId : undefined,
       enabled: draft.enabled,
@@ -95,6 +95,26 @@ export function ParticipantsPanel(props: {
     );
     props.toast(draft.id ? "已更新参与者。" : "已添加参与者。");
     setDraft(blank([...props.participants.filter((item) => item.id !== next.id), next]));
+  }
+
+  function addGuide() {
+    if (props.participants.some((item) => item.provider === "guide")) {
+      props.toast("小导已经在列表里。在对话里 @小导 即可问怎么接入。");
+      return;
+    }
+    props.onChange([
+      ...props.participants,
+      {
+        id: uid(),
+        name: "小导",
+        color: "#1d4ed8",
+        provider: "guide",
+        model: "guide",
+        systemPrompt: "只根据仓库里的《接入指南》回答如何接入官方 AI。不要编造非官方方法。",
+        enabled: true,
+      },
+    ]);
+    props.toast("已加入小导。不需要密钥，问「怎么加入豆包」这类问题即可。");
   }
 
   function addDemoPair() {
@@ -134,9 +154,14 @@ export function ParticipantsPanel(props: {
     <aside className="people">
       <div className="panel-head">
         <h2>参与者</h2>
-        <button className="text" type="button" onClick={addDemoPair}>
-          添加演示搭档
-        </button>
+        <span className="person-actions">
+          <button className="text" type="button" onClick={addGuide}>
+            添加小导
+          </button>
+          <button className="text" type="button" onClick={addDemoPair}>
+            添加演示搭档
+          </button>
+        </span>
       </div>
       <p className="panel-lead">每个人有自己的名字、模型和角色。同一条对话里，他们都能看到你和其他 AI 已经说过的话。</p>
       <div className="people-list">
@@ -254,6 +279,7 @@ export function ParticipantsPanel(props: {
             }}
           >
             <option value="demo">演示（无需密钥）</option>
+            <option value="guide">小导（接入助手，无需密钥）</option>
             {(props.settings?.providers ?? []).map((provider) => (
               <option key={provider.id} value={provider.id} disabled={!provider.configured}>
                 {provider.label}
@@ -288,7 +314,7 @@ export function ParticipantsPanel(props: {
           模型
           <input
             value={draft.model}
-            disabled={draft.provider === "demo"}
+            disabled={draft.provider === "demo" || draft.provider === "guide"}
             list="model-presets"
             placeholder="可选择或输入模型 ID"
             onChange={(event) => setDraft({ ...draft, model: event.target.value })}

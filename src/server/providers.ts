@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { renderSharedPrompt } from "../lib/agent-prompt";
+import { answerFromGuide } from "../lib/guide";
 import { ARK_BASE_URL } from "../lib/catalog";
 import { craftDemoReply } from "../lib/demo";
 import { errorMessage, friendlyProviderError, ProviderError } from "../lib/errors";
@@ -7,7 +10,7 @@ import type { HistoryItem, ResolvedSecrets, RosterEntry, Target } from "../lib/t
 import { joinChatCompletions, joinModels } from "../lib/urls";
 import { runAcpTurn, spawnStdio } from "./acp";
 import { runCodexExec } from "./codex";
-import { findExecutable } from "./local-bin";
+import { findCodex, findExecutable } from "./local-bin";
 import { askPermission } from "./permissions";
 import { runWorkbuddyTurn } from "./workbuddy";
 
@@ -51,6 +54,13 @@ export async function streamModel(options: {
         direct: options.target.direct,
       });
       await streamText(text, options.onDelta, signal);
+      return;
+    }
+    case "guide": {
+      const guidePath = path.join(process.cwd(), "接入指南.md");
+      const markdown = fs.readFileSync(guidePath, "utf8");
+      const lastUser = [...options.history].reverse().find((item) => item.role === "user");
+      await streamText(answerFromGuide(lastUser?.content || "", markdown), options.onDelta, signal);
       return;
     }
     case "openai":
@@ -192,7 +202,7 @@ async function runHarness(options: {
   const command = findExecutable(["dsh"]);
   if (!command) {
     throw new ProviderError(
-      "没有在 PATH 里找到 DeepSeek Harness（dsh）。可以安装桌面版，或运行 npx @deepseek-ai/dsh。装好后用官方 ACP 接入：dsh --profile acp。",
+      "没有在 PATH 里找到 DeepSeek Harness（dsh）。这不是 Harness CI/CD，也不是 Cursor 插件。可以安装桌面版，或运行 npx @deepseek-ai/dsh。接入命令是 dsh --profile acp。密钥填在 Harness 的 Settings → Models → DeepSeek Official。",
     );
   }
   options.onStatus("正在连接 DeepSeek Harness…");
@@ -222,10 +232,10 @@ async function runCodex(options: {
   onDelta: (text: string) => void;
   onStatus: (text: string) => void;
 }): Promise<void> {
-  const command = findExecutable(process.platform === "win32" ? ["codex.cmd", "codex"] : ["codex"]);
+  const command = findCodex();
   if (!command) {
     throw new ProviderError(
-      "没有在 PATH 里找到 Codex CLI（codex）。请安装官方 Codex CLI，并用 ChatGPT 登录或配置 API 密钥。Windows 安装后应能在终端运行 codex。未安装时应用的其他功能不受影响。",
+      "没有找到 Codex CLI。请安装官方 Codex CLI，然后运行 codex login（ChatGPT 账号）或 codex login --with-api-key。这不是 AICO 设置里的 OpenAI 密钥。Windows 也会查找 %LOCALAPPDATA%\\OpenAI\\Codex\\bin，或用 AICO_CODEX_BIN 指向 codex.exe。未安装时应用的其他功能不受影响。",
     );
   }
   options.onStatus("正在通过 Codex 工作（只读沙箱，不会自动同意全盘访问）…");

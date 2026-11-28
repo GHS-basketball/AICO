@@ -11,8 +11,9 @@ const PROVIDERS = new Set<ProviderId>([
   "workbuddy",
   "custom",
   "demo",
+  "guide",
 ]);
-const MODEL_OPTIONAL = new Set<ProviderId>(["demo", "dsh", "codex", "workbuddy"]);
+const MODEL_OPTIONAL = new Set<ProviderId>(["demo", "guide", "dsh", "codex", "workbuddy"]);
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 const MAX_TARGETS = 8;
 const MAX_HISTORY = 80;
@@ -85,7 +86,7 @@ export function parseChatRequest(body: unknown): ChatRequest | { error: string }
       id: row.id,
       name: row.name.trim().slice(0, 40),
       provider,
-      model: provider === "demo" ? "demo" : model || "default",
+      model: provider === "demo" || provider === "guide" ? provider : model || "default",
       systemPrompt,
       customId: provider === "custom" ? (row.customId as string) : undefined,
       direct: Boolean(row.direct),

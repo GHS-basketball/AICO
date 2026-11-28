@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "next lint --max-warnings 0",
-    "test": "tsx --test src/lib/mention.test.ts src/lib/transcript.test.ts src/lib/sse.test.ts src/lib/urls.test.ts src/lib/validate.test.ts src/server/providers.test.ts src/server/secrets.test.ts src/server/run-chat.test.ts src/server/agents.test.ts"
+    "test": "tsx --test src/lib/guide.test.ts src/lib/mention.test.ts src/lib/transcript.test.ts src/lib/sse.test.ts src/lib/urls.test.ts src/lib/validate.test.ts src/server/providers.test.ts src/server/secrets.test.ts src/server/run-chat.test.ts src/server/agents.test.ts"
   },
   "dependencies": {
     "next": "^15.5.6",

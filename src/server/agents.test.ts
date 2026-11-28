@@ -1,11 +1,37 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import path from "node:path";
+import { findCodex } from "./local-bin";
 import type { StdioPeer } from "./acp";
 import { extractSessionUpdate, runAcpTurn } from "./acp";
 import { codexExecArgs, consumeCodexEvent } from "./codex";
 import { pickPermissionOption } from "./permissions";
 import { streamModel } from "./providers";
 import type { ResolvedSecrets, Target } from "../lib/types";
+
+test("codex is found from AICO_CODEX_BIN or the Windows install tree", () => {
+  assert.equal(
+    findCodex({
+      env: { AICO_CODEX_BIN: "C:\\Tools\\codex.exe" },
+      platform: "win32",
+      exists: (file) => file === "C:\\Tools\\codex.exe",
+      pathLookup: () => null,
+    }),
+    "C:\\Tools\\codex.exe",
+  );
+  const root = path.join("C:\\Users\\me\\AppData\\Local", "OpenAI", "Codex", "bin");
+  const nested = path.join(root, "0.98.0", "codex.exe");
+  assert.equal(
+    findCodex({
+      env: { LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" },
+      platform: "win32",
+      exists: (file) => file === root || file === nested,
+      listDir: () => ["0.98.0"],
+      pathLookup: () => null,
+    }),
+    nested,
+  );
+});
 
 test("codex stays in a read-only sandbox", () => {
   const args = codexExecArgs("gpt-5.1-codex");
@@ -102,7 +128,7 @@ test("doubao calls the official Ark endpoint", async () => {
   let url = "";
   const chunks: string[] = [];
   await streamModel({
-    target: target("doubao", "doubao-seed-2-0-pro"),
+    target: target("doubao", "doubao-seed-2-1-lite-260915"),
     roster: [{ id: "p1", name: "豆包" }],
     history: [{ role: "user", content: "你好" }],
     secrets: secrets({ doubao: "ark-test-key" }),

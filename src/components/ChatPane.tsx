@@ -73,8 +73,11 @@ export function ChatPane(props: {
     if (!props.participants.length) return "先在右侧添加至少一位参与者。";
     if (!names.length) return "现在没有人会回复。打开某位的「响应全体」，或用 @名字 点名。";
     const demoOnly = targets.every((item) => item.provider === "demo");
+    const guideOnly = targets.some((item) => item.provider === "guide");
     const who = explicit ? `已识别 @，将由 ${names.join("、")} 回复` : direct ? `只发给 ${names.join("、")}` : `将由 ${names.join("、")} ${modeWord}回复`;
-    return demoOnly ? `${who}。演示回复会标明【演示模式】。` : who;
+    if (demoOnly) return `${who}。演示回复会标明【演示模式】。`;
+    if (guideOnly) return `${who}。小导按《接入指南》回答，不调用外部模型。`;
+    return who;
   }
 
   function insertMention(name: string) {
@@ -163,7 +166,7 @@ export function ChatPane(props: {
             <h2>同一个聊天室，多位 AI</h2>
             <p>发送后，被点到的参与者都会读到完整记录，包括你的话和其他 AI 的回复。不写 @ 就按当前发送对象发给所有打开「响应全体」的人。</p>
             <ol>
-              <li>右侧确认参与者。默认的小策和小审不用密钥。</li>
+              <li>右侧确认参与者。小策和小审是演示；小导不用密钥，专门回答怎么接入。</li>
               <li>要接真实模型，先在「密钥与接口」里保存 Key，再添加参与者。</li>
               <li>用 @名字 点名一位，或让大家同时、依次回复。</li>
             </ol>

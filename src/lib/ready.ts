@@ -1,6 +1,7 @@
 import type { Participant, SettingsResponse } from "./types";
 
 export function participantBadge(participant: Participant, settings: SettingsResponse | null): { text: string; ok: boolean } {
+  if (participant.provider === "guide") return { text: "内置", ok: true };
   if (participant.provider === "dsh" || participant.provider === "codex") {
     const agent = settings?.agents?.find((item) => item.id === participant.provider);
     if (!agent) return { text: "本机", ok: true };
@@ -16,7 +17,12 @@ export function participantBadge(participant: Participant, settings: SettingsRes
 }
 
 export function isConfigured(participant: Participant, settings: SettingsResponse | null): boolean {
-  if (participant.provider === "demo" || participant.provider === "dsh" || participant.provider === "codex") {
+  if (
+    participant.provider === "demo" ||
+    participant.provider === "guide" ||
+    participant.provider === "dsh" ||
+    participant.provider === "codex"
+  ) {
     return true;
   }
   if (!settings) return false;

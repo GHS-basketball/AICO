@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import type { AgentInstallStatus } from "../lib/types";
 
 export function findExecutable(names: string[]): string | null {
@@ -15,9 +17,41 @@ export function findExecutable(names: string[]): string | null {
   return null;
 }
 
+export function findCodex(options?: {
+  env?: Record<string, string | undefined>;
+  platform?: NodeJS.Platform;
+  pathLookup?: (names: string[]) => string | null;
+  exists?: (file: string) => boolean;
+  listDir?: (dir: string) => string[];
+}): string | null {
+  const env = options?.env ?? process.env;
+  const platform = options?.platform ?? process.platform;
+  const exists = options?.exists ?? fs.existsSync;
+  const listDir = options?.listDir ?? ((dir: string) => fs.readdirSync(dir));
+  const pathLookup = options?.pathLookup ?? ((names: string[]) => findExecutable(names));
+  const override = env.AICO_CODEX_BIN?.trim();
+  if (override && exists(override)) return override;
+  const onPath = pathLookup(platform === "win32" ? ["codex.cmd", "codex"] : ["codex"]);
+  if (onPath) return onPath;
+  if (platform !== "win32") return null;
+  const local = env.LOCALAPPDATA;
+  if (!local) return null;
+  const binRoot = path.join(local, "OpenAI", "Codex", "bin");
+  if (exists(binRoot)) {
+    for (const entry of listDir(binRoot)) {
+      const nested = path.join(binRoot, entry, "codex.exe");
+      if (exists(nested)) return nested;
+      if (entry.toLowerCase() === "codex.exe") return path.join(binRoot, entry);
+    }
+  }
+  const windowsApps = path.join(local, "Microsoft", "WindowsApps", "codex.exe");
+  if (exists(windowsApps)) return windowsApps;
+  return null;
+}
+
 export function detectAgents(): AgentInstallStatus[] {
   const dsh = findExecutable(["dsh"]);
-  const codex = findExecutable(process.platform === "win32" ? ["codex.cmd", "codex"] : ["codex"]);
+  const codex = findCodex();
   return [
     {
       id: "dsh",
@@ -25,8 +59,8 @@ export function detectAgents(): AgentInstallStatus[] {
       installed: Boolean(dsh),
       command: dsh,
       hint: dsh
-        ? `已找到 ${dsh}。发送消息时会运行 dsh --profile acp。`
-        : "未在 PATH 中找到 dsh。可安装桌面版，或运行 npx @deepseek-ai/dsh 完成安装后再打开本应用。接入使用官方 ACP：dsh --profile acp。",
+        ? `已找到 ${dsh}。发送时运行 dsh --profile acp。DeepSeek 密钥要在 Harness 的 Settings → Models → DeepSeek Official 里保存。`
+        : "未在 PATH 中找到 dsh。这是 DeepSeek Harness，不是 Harness CI/CD。可安装桌面版，或运行 npx @deepseek-ai/dsh。接入命令是 dsh --profile acp。",
     },
     {
       id: "codex",
@@ -34,8 +68,8 @@ export function detectAgents(): AgentInstallStatus[] {
       installed: Boolean(codex),
       command: codex,
       hint: codex
-        ? `已找到 ${codex}。调用时使用 codex exec，沙箱为 read-only。`
-        : "未在 PATH 中找到 codex。请安装 OpenAI Codex CLI，并用 ChatGPT 登录或配置 API 密钥。Windows 上安装后应能在终端运行 codex。",
+        ? `已找到 ${codex}。使用 codex exec，沙箱为 read-only。请先 codex login。这不是 AICO 里的 OpenAI 密钥。`
+        : "未找到 codex。也会查找 %LOCALAPPDATA%\\OpenAI\\Codex\\bin 和 AICO_CODEX_BIN。安装后在终端运行 codex login。",
     },
   ];
 }

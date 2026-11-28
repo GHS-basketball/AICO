@@ -44,7 +44,7 @@ export const BUILTIN_PROVIDERS: Array<{
   {
     id: "doubao",
     label: "豆包",
-    hint: "火山方舟 Ark 的官方接口。在控制台创建 API Key，模型填 Model ID 或推理接入点 ID。",
+    hint: "火山方舟 Ark。密钥用 ARK_API_KEY。模型必须填完整带日期的 Model ID，例如 doubao-seed-2-1-lite-260915。不要用 doubao-seed-2-0-pro。步骤见《接入指南》。",
     env: "ARK_API_KEY",
   },
 ];
@@ -76,11 +76,12 @@ export const PRESET_MODELS: Record<Exclude<ProviderId, "custom">, string[]> = {
   anthropic: ["claude-sonnet-4-5", "claude-opus-4-1", "claude-haiku-4-5"],
   gemini: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash"],
   xai: ["grok-4", "grok-3", "grok-3-mini"],
-  doubao: ["doubao-seed-2-0-pro", "doubao-seed-2-1-pro-260915"],
+  doubao: ["doubao-seed-2-1-lite-260915", "doubao-seed-2-1-pro-260915", "doubao-seed-2-1-turbo-260628"],
   dsh: ["deepseek-v4-pro", "deepseek-v4-flash"],
   codex: ["default"],
   workbuddy: ["default"],
   demo: ["demo"],
+  guide: ["guide"],
 };
 
 export const PROVIDER_LABEL: Record<ProviderId, string> = {
@@ -94,6 +95,7 @@ export const PROVIDER_LABEL: Record<ProviderId, string> = {
   workbuddy: "WorkBuddy",
   custom: "自定义",
   demo: "演示",
+  guide: "接入助手",
 };
 
 export const ARK_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3";
@@ -113,6 +115,18 @@ export function providerLabel(
     return custom.find((item) => item.id === customId)?.name || "自定义接口";
   }
   return PROVIDER_LABEL[provider];
+}
+
+export function guideParticipant(): Participant {
+  return {
+    id: "seed-xiaodao",
+    name: "小导",
+    color: "#1d4ed8",
+    provider: "guide",
+    model: "guide",
+    systemPrompt: "只根据仓库里的《接入指南》回答如何接入官方 AI。不要编造非官方方法，不要建议操控厂商的桌面或网页。",
+    enabled: true,
+  };
 }
 
 export function demoPair(): Participant[] {
