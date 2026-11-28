@@ -1,0 +1,34 @@
+import type { Participant, SettingsResponse } from "./types";
+
+export function participantBadge(participant: Participant, settings: SettingsResponse | null): { text: string; ok: boolean } {
+  if (participant.provider === "guide") return { text: "内置", ok: true };
+  if (participant.provider === "dsh" || participant.provider === "codex") {
+    const agent = settings?.agents?.find((item) => item.id === participant.provider);
+    if (!agent) return { text: "本机", ok: true };
+    return agent.installed ? { text: "本机可用", ok: true } : { text: "未安装", ok: false };
+  }
+  if (participant.provider === "workbuddy") {
+    if (!settings?.workbuddy?.hasClient) return { text: "未配置", ok: false };
+    if (!settings.workbuddy.authorized) return { text: "待授权", ok: false };
+    return { text: "已授权", ok: true };
+  }
+  const ok = isConfigured(participant, settings);
+  return { text: ok ? "可调用" : "未配置", ok };
+}
+
+export function isConfigured(participant: Participant, settings: SettingsResponse | null): boolean {
+  if (
+    participant.provider === "demo" ||
+    participant.provider === "guide" ||
+    participant.provider === "dsh" ||
+    participant.provider === "codex"
+  ) {
+    return true;
+  }
+  if (!settings) return false;
+  if (participant.provider === "workbuddy") return Boolean(settings.workbuddy?.hasClient);
+  if (participant.provider === "custom") {
+    return settings.custom.some((item) => item.id === participant.customId && item.configured);
+  }
+  return Boolean(settings.providers.find((item) => item.id === participant.provider)?.configured);
+}
