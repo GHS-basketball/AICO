@@ -196,3 +196,7 @@ npm run build
 ## 技术栈
 
 Next.js、React、TypeScript。浏览器负责界面、对话和参与者；本机的 Next.js 服务负责转发模型请求，这样密钥不必交给前端保存。
+
+## 许可证
+
+本项目以 MIT License 开源，详见 [LICENSE](LICENSE)。
