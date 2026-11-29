@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { LOCAL_PROVIDERS, PALETTE, PRESET_MODELS, nextColor, providerLabel } from "@/lib/catalog";
+import { LOCAL_PROVIDERS, PALETTE, PRESET_MODELS, nextColor, pickerParticipant, providerLabel } from "@/lib/catalog";
 import { uid } from "@/lib/id";
 import { participantBadge } from "@/lib/ready";
 import type { Participant, ProviderId, SettingsResponse } from "@/lib/types";
@@ -38,7 +38,7 @@ export function ParticipantsPanel(props: {
   }, [custom, draft.customId, draft.provider]);
 
   function updateProvider(provider: ProviderId) {
-    if (provider === "demo" || provider === "guide") {
+    if (provider === "demo" || provider === "guide" || provider === "picker") {
       setDraft((current) => ({ ...current, provider, model: provider, customId: "" }));
       return;
     }
@@ -85,7 +85,7 @@ export function ParticipantsPanel(props: {
       name,
       color: draft.color,
       provider: draft.provider,
-      model: draft.provider === "demo" || draft.provider === "guide" ? draft.provider : draft.model.trim(),
+      model: draft.provider === "demo" || draft.provider === "guide" || draft.provider === "picker" ? draft.provider : draft.model.trim(),
       systemPrompt: draft.systemPrompt.trim(),
       customId: draft.provider === "custom" ? draft.customId : undefined,
       enabled: draft.enabled,
@@ -95,6 +95,16 @@ export function ParticipantsPanel(props: {
     );
     props.toast(draft.id ? "已更新参与者。" : "已添加参与者。");
     setDraft(blank([...props.participants.filter((item) => item.id !== next.id), next]));
+  }
+
+  function addPicker() {
+    if (props.participants.some((item) => item.provider === "picker")) {
+      props.toast("小选已经在列表里。在对话里 @小选 即可问该用哪个模型。");
+      return;
+    }
+    const seeded = pickerParticipant();
+    props.onChange([...props.participants, { ...seeded, id: uid() }]);
+    props.toast("已加入小选。不需要密钥。设置里的默认预设是「省钱」。");
   }
 
   function addGuide() {
@@ -155,6 +165,9 @@ export function ParticipantsPanel(props: {
       <div className="panel-head">
         <h2>参与者</h2>
         <span className="person-actions">
+          <button className="text" type="button" onClick={addPicker}>
+            添加小选
+          </button>
           <button className="text" type="button" onClick={addGuide}>
             添加小导
           </button>
@@ -280,6 +293,7 @@ export function ParticipantsPanel(props: {
           >
             <option value="demo">演示（无需密钥）</option>
             <option value="guide">小导（接入助手，无需密钥）</option>
+            <option value="picker">小选（选型助手，无需密钥）</option>
             {(props.settings?.providers ?? []).map((provider) => (
               <option key={provider.id} value={provider.id} disabled={!provider.configured}>
                 {provider.label}
@@ -314,7 +328,7 @@ export function ParticipantsPanel(props: {
           模型
           <input
             value={draft.model}
-            disabled={draft.provider === "demo" || draft.provider === "guide"}
+            disabled={draft.provider === "demo" || draft.provider === "guide" || draft.provider === "picker"}
             list="model-presets"
             placeholder="可选择或输入模型 ID"
             onChange={(event) => setDraft({ ...draft, model: event.target.value })}

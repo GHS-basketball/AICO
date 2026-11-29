@@ -82,6 +82,7 @@ export const PRESET_MODELS: Record<Exclude<ProviderId, "custom">, string[]> = {
   workbuddy: ["default"],
   demo: ["demo"],
   guide: ["guide"],
+  picker: ["picker"],
 };
 
 export const PROVIDER_LABEL: Record<ProviderId, string> = {
@@ -96,6 +97,7 @@ export const PROVIDER_LABEL: Record<ProviderId, string> = {
   custom: "自定义",
   demo: "演示",
   guide: "接入助手",
+  picker: "选型助手",
 };
 
 export const ARK_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3";
@@ -115,6 +117,18 @@ export function providerLabel(
     return custom.find((item) => item.id === customId)?.name || "自定义接口";
   }
   return PROVIDER_LABEL[provider];
+}
+
+export function pickerParticipant(): Participant {
+  return {
+    id: "seed-xiaoxuan",
+    name: "小选",
+    color: "#7c3aed",
+    provider: "picker",
+    model: "picker",
+    systemPrompt: "根据省钱、均衡、质量预设和已经就绪的官方参与者，帮新手选更合适的模型。不调用外部模型。",
+    enabled: true,
+  };
 }
 
 export function guideParticipant(): Participant {

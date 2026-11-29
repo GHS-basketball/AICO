@@ -9,7 +9,8 @@ export type ProviderId =
   | "workbuddy"
   | "custom"
   | "demo"
-  | "guide";
+  | "guide"
+  | "picker";
 
 export type ReplyMode = "parallel" | "serial";
 
@@ -60,11 +61,12 @@ export type Conversation = {
 };
 
 export type AppState = {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   participants: Participant[];
   conversations: Conversation[];
   activeId: string;
   replyMode: ReplyMode;
+  scoring?: import("./scoring").ScoringSettings;
 };
 
 export type HistoryItem = {
@@ -96,6 +98,10 @@ export type ChatRequest = {
   history: HistoryItem[];
   roster: RosterEntry[];
   targets: Target[];
+  advise?: {
+    scoring: import("./scoring").ScoringSettings;
+    roster: import("./scoring").ReadyEntry[];
+  };
 };
 
 export type ChatEvent =

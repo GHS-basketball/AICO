@@ -2,11 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { renderSharedPrompt } from "../lib/agent-prompt";
 import { answerFromGuide } from "../lib/guide";
+import { answerAsPicker, DEFAULT_SCORING } from "../lib/scoring";
 import { ARK_BASE_URL } from "../lib/catalog";
 import { craftDemoReply } from "../lib/demo";
 import { errorMessage, friendlyProviderError, ProviderError } from "../lib/errors";
 import { buildModelInput } from "../lib/transcript";
 import type { HistoryItem, ResolvedSecrets, RosterEntry, Target } from "../lib/types";
+import type { ReadyEntry, ScoringSettings } from "../lib/scoring";
 import { joinChatCompletions, joinModels } from "../lib/urls";
 import { runAcpTurn, spawnStdio } from "./acp";
 import { runCodexExec } from "./codex";
@@ -28,6 +30,8 @@ export async function streamModel(options: {
   onStatus?: (text: string) => void;
   onPermission?: (input: { title: string; detail: string; options: { optionId: string; kind?: string; name?: string }[] }) => Promise<"allow" | "deny">;
   fetchImpl?: FetchImpl;
+  scoring?: ScoringSettings;
+  readyRoster?: ReadyEntry[];
 }): Promise<void> {
   const { system, messages } = buildModelInput({
     self: options.target,
@@ -61,6 +65,19 @@ export async function streamModel(options: {
       const markdown = fs.readFileSync(guidePath, "utf8");
       const lastUser = [...options.history].reverse().find((item) => item.role === "user");
       await streamText(answerFromGuide(lastUser?.content || "", markdown), options.onDelta, signal);
+      return;
+    }
+    case "picker": {
+      const lastUser = [...options.history].reverse().find((item) => item.role === "user");
+      await streamText(
+        answerAsPicker({
+          question: lastUser?.content || "",
+          scoring: options.scoring ?? DEFAULT_SCORING,
+          roster: options.readyRoster ?? [],
+        }),
+        options.onDelta,
+        signal,
+      );
       return;
     }
     case "openai":

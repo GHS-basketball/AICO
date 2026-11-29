@@ -238,6 +238,8 @@ a.btn { display: inline-flex; width: fit-content; text-decoration: none; }
 .segmented { display: flex; background: var(--bg); border-radius: 999px; padding: 3px; }
 .segmented button { border: 0; background: transparent; border-radius: 999px; padding: 6px 10px; color: var(--muted); }
 .segmented button[aria-pressed="true"] { background: white; color: var(--ink); box-shadow: 0 1px 4px rgba(20,40,32,0.08); }
+.weights { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.weights input[type="range"] { width: 100%; }
 .composer-box { display: flex; gap: 8px; align-items: flex-end; position: relative; }
 .composer textarea {
   flex: 1; border: 0; resize: none; outline: none; min-height: 52px; max-height: 180px; background: transparent; line-height: 1.5;
