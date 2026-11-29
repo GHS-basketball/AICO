@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { effectiveWeights, PRESET_LABEL, type ScorePreset, type ScoringSettings } from "@/lib/scoring";
 import type { BuiltinProviderId, SettingsResponse } from "@/lib/types";
+import { SkillsSection } from "./SkillsSection";
 
 function WeightSliders(props: { scoring: ScoringSettings; onScoring: (next: ScoringSettings) => void }) {
   const weights = effectiveWeights(props.scoring);
@@ -38,6 +39,7 @@ export function SettingsDialog(props: {
   onScoring: (next: ScoringSettings) => void;
   onClose: () => void;
   onChange: (next: SettingsResponse) => void;
+  onRefresh: () => void;
   toast: (text: string) => void;
 }) {
   const [keys, setKeys] = useState<Record<string, string>>({});
@@ -357,6 +359,7 @@ export function SettingsDialog(props: {
             <a className="btn" href="/api/workbuddy/connect">去授权</a>
           ) : null}
         </section>
+        <SkillsSection settings={props.settings} toast={props.toast} onChanged={props.onRefresh} />
       </div>
     </div>
   );

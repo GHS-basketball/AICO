@@ -6,6 +6,7 @@ export function buildModelInput(args: {
   self: Pick<Target, "id" | "name" | "systemPrompt" | "direct">;
   roster: RosterEntry[];
   history: HistoryItem[];
+  skillContext?: string;
 }): { system: string; messages: Turn[] } {
   const others = args.roster.filter((item) => item.id !== args.self.id).map((item) => item.name);
   const room = others.length ? `用户以及其他 AI（${others.join("、")}）` : "用户";
@@ -17,6 +18,7 @@ export function buildModelInput(args: {
       ? "用户点名了你，请直接完成交给你的部分。"
       : "这是发给所有参与者的一轮。请从你自己的角色出发回应，并尽量和别人的职责互补。",
     args.self.systemPrompt.trim() ? `你的角色：${args.self.systemPrompt.trim()}` : "",
+    args.skillContext?.trim() || "",
   ]
     .filter(Boolean)
     .join("\n");

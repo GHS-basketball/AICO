@@ -3,6 +3,8 @@ import type { ChatEvent, ChatRequest, HistoryItem, ResolvedSecrets } from "../li
 import { askPermission } from "./permissions";
 import { secretValues } from "./secrets";
 import { streamModel } from "./providers";
+import { skillContextForQuestion } from "./skills-store";
+import { isBillable } from "../lib/scoring";
 
 export async function runChat(options: {
   request: ChatRequest;
@@ -12,6 +14,8 @@ export async function runChat(options: {
   fetchImpl?: typeof fetch;
 }): Promise<void> {
   const hidden = secretValues(options.secrets);
+  const question = [...options.request.history].reverse().find((item) => item.role === "user")?.content || "";
+  const skillContext = await skillContextForQuestion(question).catch(() => "");
 
   const runOne = async (target: ChatRequest["targets"][number], history: HistoryItem[]) => {
     let accumulated = "";
@@ -40,6 +44,7 @@ export async function runChat(options: {
           }),
         scoring: options.request.advise?.scoring,
         readyRoster: options.request.advise?.roster,
+        skillContext: isBillable(target.provider) ? skillContext : "",
       });
       if (!accumulated.trim()) {
         const note = "（模型返回了空内容）";

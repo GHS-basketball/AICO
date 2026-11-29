@@ -165,6 +165,11 @@ export type SettingsResponse = {
   custom: CustomEndpointPublic[];
   agents?: AgentInstallStatus[];
   workbuddy?: WorkbuddyPublic;
+  github?: {
+    configured: boolean;
+    source: "env" | "file" | "none";
+    masked: string | null;
+  };
 };
 
 export type CustomEndpointSecret = {
@@ -193,4 +198,5 @@ export type ResolvedSecrets = {
   sources: Record<BuiltinProviderId, "env" | "file" | "none">;
   custom: Array<CustomEndpointSecret & { source: "env" | "file" }>;
   workbuddy?: WorkbuddySecrets;
+  github?: { token?: string; source: "env" | "file" | "none" };
 };

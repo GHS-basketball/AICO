@@ -22,6 +22,7 @@ type SecretsFile = {
   keys: Partial<Record<BuiltinProviderId, string>>;
   custom: CustomEndpointSecret[];
   workbuddy?: StoredWorkbuddy;
+  githubToken?: string;
 };
 
 const EMPTY: SecretsFile = { keys: {}, custom: [] };
@@ -47,6 +48,7 @@ async function readFileSecrets(): Promise<SecretsFile> {
       keys: parsed.keys && typeof parsed.keys === "object" ? parsed.keys : {},
       custom: Array.isArray(parsed.custom) ? parsed.custom : [],
       workbuddy: parsed.workbuddy && typeof parsed.workbuddy === "object" ? parsed.workbuddy : undefined,
+      githubToken: typeof parsed.githubToken === "string" ? parsed.githubToken : undefined,
     };
   } catch {
     return { keys: {}, custom: [] };
@@ -127,6 +129,14 @@ export async function resolveSecrets(): Promise<ResolvedSecrets> {
     };
   }
 
+  const githubEnv = nonempty(process.env.GITHUB_TOKEN);
+  const githubFile = nonempty(file.githubToken);
+  resolved.github = githubEnv
+    ? { token: githubEnv, source: "env" }
+    : githubFile
+      ? { token: githubFile, source: "file" }
+      : { source: "none" };
+
   return resolved;
 }
 
@@ -178,6 +188,7 @@ export function secretValues(resolved: ResolvedSecrets): string[] {
     resolved.workbuddy?.clientSecret,
     resolved.workbuddy?.accessToken,
     resolved.workbuddy?.refreshToken,
+    resolved.github?.token,
     ...resolved.custom.map((item) => item.apiKey),
   ].filter((item): item is string => Boolean(item));
 }
@@ -188,6 +199,7 @@ export async function updateSecrets(mutate: (current: SecretsFile) => SecretsFil
     keys: { ...current.keys },
     custom: current.custom.map((item) => ({ ...item })),
     workbuddy: current.workbuddy ? { ...current.workbuddy } : undefined,
+    githubToken: current.githubToken,
   });
   await writeFileSecrets(next ?? EMPTY);
 }
