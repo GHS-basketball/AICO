@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { BUILTIN_PROVIDERS } from "@/lib/catalog";
-import { ProviderError } from "@/lib/errors";
+import { maskSecret, ProviderError } from "@/lib/errors";
 import type { BuiltinProviderId, ResolvedSecrets } from "@/lib/types";
 import { assertHttpUrl } from "@/lib/urls";
 import { rejectRemote } from "@/server/http";
 import { detectAgents } from "@/server/local-bin";
 import { modelsUrlForCustom, testConnection } from "@/server/providers";
+import { testGithub } from "@/server/github";
 import { resolveSecrets, toPublicSettings, updateSecrets, workbuddyPublic } from "@/server/secrets";
 
 export const runtime = "nodejs";
@@ -96,6 +97,35 @@ export async function POST(request: Request) {
       return jsonSettings(await resolveSecrets(), "已移除本机保存的 WorkBuddy 凭据。");
     }
 
+    if (type === "save-github") {
+      const resolved = await resolveSecrets();
+      if (resolved.github?.source === "env") {
+        return NextResponse.json({ error: "GitHub 令牌来自 .env.local 的 GITHUB_TOKEN。请改那个文件并重启。" }, { status: 400 });
+      }
+      const token = cleanKey(body.token);
+      await updateSecrets((current) => {
+        current.githubToken = token;
+        return current;
+      });
+      return jsonSettings(await resolveSecrets(), "GitHub 令牌已保存在本机。公开仓库不填也能用。");
+    }
+
+    if (type === "clear-github") {
+      await updateSecrets((current) => {
+        delete current.githubToken;
+        return current;
+      });
+      const resolved = await resolveSecrets();
+      const message = resolved.github?.source === "env" ? "已清除界面里的副本。当前仍使用环境变量中的令牌。" : "已移除本机保存的 GitHub 令牌。";
+      return jsonSettings(resolved, message);
+    }
+
+    if (type === "test-github") {
+      const resolved = await resolveSecrets();
+      const message = await testGithub(resolved.github?.token);
+      return jsonSettings(resolved, message);
+    }
+
     if (type === "test") {
       const resolved = await resolveSecrets();
       const message = await testProvider(resolved, body);
@@ -110,7 +140,17 @@ export async function POST(request: Request) {
 }
 
 function publicSettings(resolved: ResolvedSecrets) {
-  return { ...toPublicSettings(resolved), agents: detectAgents(), workbuddy: workbuddyPublic(resolved) };
+  const token = resolved.github?.token;
+  return {
+    ...toPublicSettings(resolved),
+    agents: detectAgents(),
+    workbuddy: workbuddyPublic(resolved),
+    github: {
+      configured: Boolean(token),
+      source: resolved.github?.source || "none",
+      masked: token ? maskSecret(token) : null,
+    },
+  };
 }
 
 function jsonSettings(resolved: ResolvedSecrets, message: string) {

@@ -540,6 +540,7 @@ export function AicoApp() {
           toast={pushToast}
           onClose={() => setSettingsOpen(false)}
           onChange={setSettings}
+          onRefresh={() => void refreshSettings()}
         />
       ) : null}
       {settingsOpen && !settings ? (

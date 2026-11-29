@@ -32,12 +32,16 @@ export async function streamModel(options: {
   fetchImpl?: FetchImpl;
   scoring?: ScoringSettings;
   readyRoster?: ReadyEntry[];
+  skillContext?: string;
 }): Promise<void> {
-  const { system, messages } = buildModelInput({
+  const built = buildModelInput({
     self: options.target,
     roster: options.roster,
     history: options.history,
+    skillContext: options.skillContext,
   });
+  const system = built.system;
+  const messages = built.messages;
   const fetchImpl = options.fetchImpl ?? fetch;
   const slow = options.target.provider === "dsh" || options.target.provider === "codex" || options.target.provider === "workbuddy";
   const signal = AbortSignal.any([options.signal, timeoutSignal(slow ? 10 * 60 * 1000 : TIMEOUT_MS)]);
