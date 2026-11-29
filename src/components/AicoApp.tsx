@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { DEFAULT_TITLE, PROVIDER_LABEL, providerLabel } from "@/lib/catalog";
 import { previewText } from "@/lib/format";
 import { uid } from "@/lib/id";
-import { isConfigured } from "@/lib/ready";
+import { isConfigured, participantReady } from "@/lib/ready";
+import { DEFAULT_SCORING } from "@/lib/scoring";
 import { consumeSseBuffer } from "@/lib/sse";
 import { createConversation, createSeed, loadState, saveState } from "@/lib/storage";
 import type {
@@ -35,12 +36,14 @@ export function AicoApp() {
   const [toasts, setToasts] = useState<Array<{ id: string; text: string }>>([]);
   const [run, setRun] = useState<Run | null>(null);
   const stateRef = useRef<AppState | null>(null);
+  const settingsRef = useRef(settings);
   const runRef = useRef<Run | null>(null);
   const lockRef = useRef(false);
   const stoppedRef = useRef(false);
   const pendingRef = useRef(new Map<string, Pending>());
   const frameRef = useRef(0);
   stateRef.current = state;
+  settingsRef.current = settings;
   runRef.current = run;
 
   useEffect(() => {
@@ -242,6 +245,14 @@ export function AicoApp() {
           mode: current.replyMode,
           history: toHistory(messages),
           roster: current.participants.map((item) => ({ id: item.id, name: item.name })),
+          scoring: current.scoring ?? DEFAULT_SCORING,
+          readyRoster: current.participants.map((item) => ({
+            id: item.id,
+            name: item.name,
+            provider: item.provider,
+            model: item.model,
+            ready: participantReady(item, settingsRef.current),
+          })),
           targets: targets.flatMap((participant) => {
             const message = [...messages].reverse().find((item) => item.participantId === participant.id && item.status === "streaming");
             if (!message) return [];
@@ -475,6 +486,7 @@ export function AicoApp() {
         conversation={active}
         participants={state.participants}
         settings={settings}
+        scoring={state.scoring ?? DEFAULT_SCORING}
         replyMode={state.replyMode}
         busy={Boolean(run)}
         busyHere={run?.conversationId === active.id}
@@ -523,6 +535,8 @@ export function AicoApp() {
       {settingsOpen && settings ? (
         <SettingsDialog
           settings={settings}
+          scoring={state.scoring ?? DEFAULT_SCORING}
+          onScoring={(scoring) => setState({ ...state, scoring })}
           toast={pushToast}
           onClose={() => setSettingsOpen(false)}
           onChange={setSettings}

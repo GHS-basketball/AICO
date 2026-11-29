@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SAMPLE_PROMPT, providerLabel } from "@/lib/catalog";
 import { formatClock } from "@/lib/format";
 import { findMentions, insertMentionText } from "@/lib/mention";
-import { isConfigured } from "@/lib/ready";
+import { isConfigured, participantReady } from "@/lib/ready";
+import { resolveAudience, savingsHint, type ScoringSettings } from "@/lib/scoring";
 import type { Conversation, Participant, ReplyMode, SettingsResponse } from "@/lib/types";
 import { MarkdownView } from "./MarkdownView";
 import { Mark } from "./Mark";
@@ -13,6 +14,7 @@ export function ChatPane(props: {
   conversation: Conversation;
   participants: Participant[];
   settings: SettingsResponse | null;
+  scoring: ScoringSettings;
   replyMode: ReplyMode;
   busy: boolean;
   busyHere: boolean;
@@ -60,11 +62,15 @@ export function ChatPane(props: {
 
   const mentioned = findMentions(draft, props.participants);
   const explicit = mentioned.length > 0;
-  const targets = explicit
-    ? props.participants.filter((item) => mentioned.includes(item.id))
-    : audience === "all"
-      ? props.participants.filter((item) => item.enabled)
-      : props.participants.filter((item) => item.id === audience);
+  const ready = (participant: Participant) => participantReady(participant, props.settings);
+  const targets = resolveAudience({
+    participants: props.participants,
+    text: draft,
+    audience,
+    explicitIds: explicit ? mentioned : [],
+    scoring: props.scoring,
+    ready,
+  });
   const direct = explicit || audience !== "all";
   const names = targets.map((item) => item.name);
   const modeWord = props.replyMode === "serial" ? "依次" : "同时";
@@ -74,10 +80,19 @@ export function ChatPane(props: {
     if (!names.length) return "现在没有人会回复。打开某位的「响应全体」，或用 @名字 点名。";
     const demoOnly = targets.every((item) => item.provider === "demo");
     const guideOnly = targets.some((item) => item.provider === "guide");
+    const pickerOnly = targets.some((item) => item.provider === "picker");
     const who = explicit ? `已识别 @，将由 ${names.join("、")} 回复` : direct ? `只发给 ${names.join("、")}` : `将由 ${names.join("、")} ${modeWord}回复`;
-    if (demoOnly) return `${who}。演示回复会标明【演示模式】。`;
-    if (guideOnly) return `${who}。小导按《接入指南》回答，不调用外部模型。`;
-    return who;
+    const save = savingsHint({
+      text: draft,
+      targets,
+      participants: props.participants,
+      scoring: props.scoring,
+      ready,
+    });
+    if (demoOnly) return `${who}。演示回复会标明【演示模式】。${save ? ` ${save}` : ""}`;
+    if (guideOnly && !pickerOnly) return `${who}。小导按《接入指南》回答，不调用外部模型。`;
+    if (pickerOnly) return `${who}。小选按本机评分选模型，不调用外部模型。${save ? ` ${save}` : ""}`;
+    return save ? `${who}。${save}` : who;
   }
 
   function insertMention(name: string) {
@@ -166,7 +181,7 @@ export function ChatPane(props: {
             <h2>同一个聊天室，多位 AI</h2>
             <p>发送后，被点到的参与者都会读到完整记录，包括你的话和其他 AI 的回复。不写 @ 就按当前发送对象发给所有打开「响应全体」的人。</p>
             <ol>
-              <li>右侧确认参与者。小策和小审是演示；小导不用密钥，专门回答怎么接入。</li>
+              <li>右侧确认参与者。小策和小审是演示；小导讲怎么接入；小选帮你按「省钱」挑模型。后两位都不用密钥。</li>
               <li>要接真实模型，先在「密钥与接口」里保存 Key，再添加参与者。</li>
               <li>用 @名字 点名一位，或让大家同时、依次回复。</li>
             </ol>
@@ -177,7 +192,14 @@ export function ChatPane(props: {
               onClick={() =>
                 props.onSend(
                   SAMPLE_PROMPT,
-                  props.participants.filter((item) => item.enabled).map((item) => item.id),
+                  resolveAudience({
+                    participants: props.participants,
+                    text: SAMPLE_PROMPT,
+                    audience: "all",
+                    explicitIds: [],
+                    scoring: props.scoring,
+                    ready,
+                  }).map((item) => item.id),
                   false,
                 )
               }

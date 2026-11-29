@@ -38,6 +38,8 @@ export async function runChat(options: {
             emit: options.emit,
             signal: options.signal,
           }),
+        scoring: options.request.advise?.scoring,
+        readyRoster: options.request.advise?.roster,
       });
       if (!accumulated.trim()) {
         const note = "（模型返回了空内容）";

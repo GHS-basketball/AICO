@@ -124,6 +124,27 @@ test("a harness turn reports text and denies permission by default", async () =>
   assert.ok(sent.some((line) => line.includes('"optionId":"no"')));
 });
 
+test("小选 stays local and does not call a provider", async () => {
+  let called = false;
+  const chunks: string[] = [];
+  await streamModel({
+    target: target("picker", "picker"),
+    roster: [{ id: "seed-xiaoxuan", name: "小选" }],
+    history: [{ role: "user", content: "帮我选一个便宜模型" }],
+    secrets: secrets(),
+    signal: new AbortController().signal,
+    onDelta: (text) => chunks.push(text),
+    scoring: { preset: "economy", weights: null },
+    readyRoster: [],
+    fetchImpl: async () => {
+      called = true;
+      return new Response("nope");
+    },
+  });
+  assert.equal(called, false);
+  assert.match(chunks.join(""), /不调用外部模型/);
+});
+
 test("doubao calls the official Ark endpoint", async () => {
   let url = "";
   const chunks: string[] = [];

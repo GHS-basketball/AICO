@@ -1,3 +1,4 @@
+import { normalizeScoring, type ReadyEntry } from "./scoring";
 import type { ChatRequest, HistoryItem, ProviderId, ReplyMode, Target } from "./types";
 
 const PROVIDERS = new Set<ProviderId>([
@@ -12,8 +13,9 @@ const PROVIDERS = new Set<ProviderId>([
   "custom",
   "demo",
   "guide",
+  "picker",
 ]);
-const MODEL_OPTIONAL = new Set<ProviderId>(["demo", "guide", "dsh", "codex", "workbuddy"]);
+const MODEL_OPTIONAL = new Set<ProviderId>(["demo", "guide", "picker", "dsh", "codex", "workbuddy"]);
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 const MAX_TARGETS = 8;
 const MAX_HISTORY = 80;
@@ -86,14 +88,35 @@ export function parseChatRequest(body: unknown): ChatRequest | { error: string }
       id: row.id,
       name: row.name.trim().slice(0, 40),
       provider,
-      model: provider === "demo" || provider === "guide" ? provider : model || "default",
+      model: provider === "demo" || provider === "guide" || provider === "picker" ? provider : model || "default",
       systemPrompt,
       customId: provider === "custom" ? (row.customId as string) : undefined,
       direct: Boolean(row.direct),
     });
   }
 
-  return { mode: mode as ReplyMode, history, roster, targets };
+  return { mode: mode as ReplyMode, history, roster, targets, advise: parseAdvise(record) };
+}
+
+function parseAdvise(record: Record<string, unknown>): ChatRequest["advise"] {
+  const scoring = normalizeScoring(record.scoring);
+  const roster: ReadyEntry[] = [];
+  if (Array.isArray(record.readyRoster)) {
+    for (const item of record.readyRoster.slice(0, 24)) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as Record<string, unknown>;
+      if (typeof row.id !== "string" || !ID_PATTERN.test(row.id)) continue;
+      if (typeof row.name !== "string" || typeof row.provider !== "string" || !PROVIDERS.has(row.provider as ProviderId)) continue;
+      roster.push({
+        id: row.id,
+        name: row.name.trim().slice(0, 40),
+        provider: row.provider as ProviderId,
+        model: typeof row.model === "string" && row.model.trim() ? row.model.trim().slice(0, 200) : "default",
+        ready: Boolean(row.ready),
+      });
+    }
+  }
+  return { scoring, roster };
 }
 
 function optionalId(value: unknown): string | undefined {

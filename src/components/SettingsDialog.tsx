@@ -1,10 +1,41 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { effectiveWeights, PRESET_LABEL, type ScorePreset, type ScoringSettings } from "@/lib/scoring";
 import type { BuiltinProviderId, SettingsResponse } from "@/lib/types";
+
+function WeightSliders(props: { scoring: ScoringSettings; onScoring: (next: ScoringSettings) => void }) {
+  const weights = effectiveWeights(props.scoring);
+  function update(key: "cost" | "fit" | "ready", value: number) {
+    const next = { ...weights, [key]: value / 100 };
+    const sum = next.cost + next.fit + next.ready || 1;
+    props.onScoring({
+      preset: props.scoring.preset,
+      weights: { cost: next.cost / sum, fit: next.fit / sum, ready: next.ready / sum },
+    });
+  }
+  return (
+    <div className="weights">
+      <label>
+        更在意省钱 {Math.round(weights.cost * 100)}
+        <input type="range" min={0} max={100} value={Math.round(weights.cost * 100)} onChange={(event) => update("cost", Number(event.target.value))} />
+      </label>
+      <label>
+        更在意能力 {Math.round(weights.fit * 100)}
+        <input type="range" min={0} max={100} value={Math.round(weights.fit * 100)} onChange={(event) => update("fit", Number(event.target.value))} />
+      </label>
+      <label>
+        更在意已就绪 {Math.round(weights.ready * 100)}
+        <input type="range" min={0} max={100} value={Math.round(weights.ready * 100)} onChange={(event) => update("ready", Number(event.target.value))} />
+      </label>
+    </div>
+  );
+}
 
 export function SettingsDialog(props: {
   settings: SettingsResponse;
+  scoring: ScoringSettings;
+  onScoring: (next: ScoringSettings) => void;
   onClose: () => void;
   onChange: (next: SettingsResponse) => void;
   toast: (text: string) => void;
@@ -67,6 +98,25 @@ export function SettingsDialog(props: {
             关闭
           </button>
         </div>
+        <section className="custom-block">
+          <h3>省 token</h3>
+          <p>
+            给新手的默认是「省钱」。费用是 2026-11-28 的相对高低，不是账单。选「所有人」时，一条消息只会带上内置助手和一位计费模型，不会自动叫上多个贵模型。
+          </p>
+          <div className="segmented" role="group" aria-label="评分预设">
+            {(Object.keys(PRESET_LABEL) as ScorePreset[]).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                aria-pressed={props.scoring.preset === preset && props.scoring.weights == null}
+                onClick={() => props.onScoring({ preset, weights: null })}
+              >
+                {PRESET_LABEL[preset]}
+              </button>
+            ))}
+          </div>
+          <WeightSliders scoring={props.scoring} onScoring={props.onScoring} />
+        </section>
         <div className="provider-grid">
           {props.settings.providers.map((provider) => (
             <section key={provider.id} className="provider-card">
