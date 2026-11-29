@@ -32,6 +32,10 @@ export function Sidebar(props: {
           <span>多 AI 协作</span>
         </div>
       </div>
+      <div className="studio-nav">
+        <a href="/studio">众议台</a>
+        <a href="/agents">角色</a>
+      </div>
       <button className="btn wide" type="button" onClick={props.onCreate}>
         新建对话
       </button>

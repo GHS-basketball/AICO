@@ -50,6 +50,8 @@ export type ChatMessage = {
     allowLabel: string;
     denyLabel: string;
   };
+  /** 自由群聊里的结构化立场。圆桌和辩论另有调度器校验。 */
+  stance?: "support" | "refute" | "supplement" | "proposal" | "pass";
 };
 
 export type Conversation = {

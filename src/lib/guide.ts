@@ -12,6 +12,7 @@ const RULES: Array<{ title: string; pattern: RegExp }> = [
   { title: "自定义兼容接口", pattern: /自定义接口|兼容接口|base url|openai-compatible/i },
   { title: "加入一种新的官方参与者", pattern: /新的\s*ai|一种新|新种类|新的官方|还不支持|怎么加入一种|新的参与者/i },
   { title: "GitHub 技能", pattern: /github|技能|skill\.md|下载技能|安装技能/i },
+  { title: "众议台", pattern: /众议台|圆桌|辩论|评审模式|黑板|检查点|发言预算|信念/ },
 ];
 
 export function parseGuide(markdown: string): GuideSection[] {

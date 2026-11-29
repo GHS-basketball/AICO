@@ -50,6 +50,15 @@ test("小导说明 Harness、WorkBuddy 限制、Grok 和接入新类型", () => 
   assert.match(fresh, /不能用非官方办法代替/);
 });
 
+test("小导能说明众议台的四种模式", () => {
+  const reply = answerFromGuide("圆桌讨论和辩论怎么用", guide);
+  assert.match(reply, /众议台/);
+  assert.match(reply, /反驳和补充必须引用/);
+  assert.match(reply, /裁判使用的模型必须和两名辩手都不同/);
+  assert.match(reply, /产物区只能写入你已经批准的内容/);
+  assert.match(reply, /不要用众议台去驱动厂商的桌面程序/);
+});
+
 test("旧对话会补上小导，删掉之后不会再自动加回", () => {
   const base = {
     version: 1,

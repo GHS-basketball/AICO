@@ -236,6 +236,9 @@ export function ChatPane(props: {
                 <div className="msg-main">
                   <div className="msg-meta">
                     <strong>{name}</strong>
+                    <span className={`stance stance-${message.stance || "supplement"}`}>
+                      {message.stance === "support" ? "支持" : message.stance === "refute" ? "反驳" : message.stance === "proposal" ? "新案" : message.stance === "pass" ? "通过" : "补充"}
+                    </span>
                     <span>
                       {label}
                       {message.model ? ` · ${message.model}` : ""}

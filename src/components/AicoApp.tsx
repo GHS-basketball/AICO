@@ -374,6 +374,7 @@ export function AicoApp() {
         providerName: providerLabel(participant.provider, participant.customId, settings?.custom ?? []),
         status: ready ? "streaming" : "error",
         error: ready ? undefined : missingKeyText(participant),
+        stance: "supplement",
       };
     });
     const title =
